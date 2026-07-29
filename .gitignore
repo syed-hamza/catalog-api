@@ -1,0 +1,61 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+credentials*.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+share/python-wheels/
+.venv/
+.venv-lock/
+venv/
+ENV/
+env/
+
+# Tests, linting, and type checking
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Application runtime files
+*.log
+*.pid
+tmp/
+temp/
+logs/
+
+# Local tooling and IDE settings
+.cursor/
+.vscode/
+.idea/
+*.code-workspace
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Docker local overrides and data
+docker-compose.override.yml
+*.local.yml
+
+# Benchmark output
+benchmark/results/

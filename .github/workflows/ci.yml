@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      cockroach:
+        image: cockroachdb/cockroach:v24.2.4
+        ports:
+          - 26257:26257
+        options: >-
+          --health-cmd "curl -f http://localhost:8080/health?ready=1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+        env:
+          COCKROACH_ARGS: start-single-node --insecure
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install -r requirements.lock
+          pip install -e .
+      - name: Lint
+        run: ruff check .
+      - name: Typecheck
+        run: mypy app
+      - name: Migrate
+        env:
+          DATABASE_URL: postgresql://root@localhost:26257/catalog?sslmode=disable
+        run: python scripts/migrate.py
+      - name: Unit tests
+        run: pytest tests/unit -q --cov=app --cov-report=term-missing --cov-fail-under=48
+      - name: Integration tests
+        env:
+          DATABASE_URL: postgresql://root@localhost:26257/catalog?sslmode=disable
+          REDIS_URL: redis://localhost:6379/0
+          RUN_INTEGRATION: "1"
+        run: pytest tests/integration -q -m integration
+      - name: Docker image smoke test
+        run: |
+          docker build -f deploy/Dockerfile -t catalog-api:ci .
+          docker run -d --name catalog-api-ci \
+            -e DATABASE_URL=postgresql://root@localhost:26257/catalog?sslmode=disable \
+            -e REDIS_URL=redis://localhost:6379/0 \
+            -e ENVIRONMENT=development \
+            --network host \
+            catalog-api:ci
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/healthz; then
+              docker rm -f catalog-api-ci
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs catalog-api-ci
+          docker rm -f catalog-api-ci
+          exit 1
